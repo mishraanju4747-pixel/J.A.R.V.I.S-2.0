@@ -140,7 +140,7 @@
 
   #transcript { padding: 26px 10px 10px; height: clamp(110px, 22dvh, 170px); display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; overflow: hidden; }
   #transcript .tag { position: absolute; top: 8px; left: 10px; }
-  #transcript p { max-width: 88%; padding: 7px 11px; font-family: var(--mono); font-size: .86rem; line-height: 1.35; }
+  #transcript p { max-width: 88%; overflow-wrap: anywhere; padding: 7px 11px; font-family: var(--mono); font-size: .86rem; line-height: 1.35; }
   .user-msg { align-self: flex-end; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-right: 2px solid #fff; }
   .jarvis-msg { align-self: flex-start; color: #c4fbff; background: rgba(0,240,255,.08); border: 1px solid var(--cyan-dim); border-left: 2px solid var(--cyan); }
 
@@ -354,7 +354,6 @@ const orb = $('orb'), statusEl = $('status'), mic = $('mic-btn'), transcript = $
 const modal = $('settings-modal'), input = $('api-key-input'), keyStatus = $('key-status'), hint = $('key-hint');
 
 const KEY_NAME = 'jarvis_gemini_key';
-const MODEL_URL = k => `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(k)}`;
 const SYSTEM_PROMPT = `You are JARVIS (Just A Rather Very Intelligent System), a witty, razor-sharp, fiercely loyal AI assistant modeled after Tony Stark's iconic butler-turned-copilot.
 
 Core Personality:
@@ -541,7 +540,8 @@ function speak(text, mySession) {
 
 /* ---------- Gemini ---------- */
 async function askGemini(userText) {
-  const key = getKey();
+  const apiKey = getKey();
+  const cleanKey = apiKey.trim().replace(/^["']+|["']+$/g, '').replace(/\s+/g, '');
   const mine = ++session;
   setState('thinking');
   history.push({ role: 'user', parts: [{ text: userText }] });
@@ -552,49 +552,45 @@ async function askGemini(userText) {
   const timeout = setTimeout(() => fetchCtl.abort(), 30000);
   let reply = '', failed = false;
   try {
-    if (!navigator.onLine) throw Object.assign(new Error('offline'), { kind: 'offline' });
-    const res = await fetch(MODEL_URL(key), {
+    if (!navigator.onLine) throw Object.assign(new Error('Device is offline'), { kind: 'offline' });
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: fetchCtl.signal,
       body: JSON.stringify({
         system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: history
+        contents: history   // roles are only "user" and "model"
       })
     });
+    const raw = await response.text();
     let data = null;
-    try { data = await res.json(); } catch (_) {}
-    if (!res.ok) {
-      const msg = (data && data.error && data.error.message) || '';
-      let kind = 'server';
-      if (res.status === 429) kind = 'quota';
-      else if (res.status === 400 && /api key|API_KEY/i.test(msg)) kind = 'key';
-      else if (res.status === 401 || res.status === 403) kind = 'key';
-      else if (res.status === 400) kind = 'bad';
-      throw Object.assign(new Error(msg || res.status), { kind });
+    try { data = JSON.parse(raw); } catch (_) {}
+    if (!response.ok) {
+      const errData = data;
+      const apiMsg = errData?.error?.message || (raw ? raw.slice(0, 200) : response.statusText) || 'No details returned';
+      throw Object.assign(new Error(apiMsg), { kind: 'http', status: response.status });
     }
-    const cand = data && data.candidates && data.candidates[0];
-    reply = cand && cand.content && cand.content.parts ? cand.content.parts.map(p => p.text || '').join('').trim() : '';
-    if (!reply) reply = "I'm afraid I haven't a suitable answer to that one, sir. Perhaps rephrase it?";
+    const cand = data?.candidates?.[0];
+    reply = (cand?.content?.parts || []).map(p => p.text || '').join('').trim();
+    if (!reply) {
+      const why = data?.promptFeedback?.blockReason || cand?.finishReason || 'empty response';
+      throw Object.assign(new Error(`No text returned (${why})`), { kind: 'empty' });
+    }
   } catch (err) {
     failed = true;
     history.pop(); // drop the unanswered user turn so roles keep alternating
+    console.error('Gemini error:', err);
     if (mine !== session) return; // interrupted / powered down
-    let kind = err.kind;
-    if (err.name === 'AbortError') kind = 'timeout';
-    else if (!kind) kind = navigator.onLine ? 'network' : 'offline';
-    const msgs = {
-      offline: "It appears we're offline, sir. Do check your connection.",
-      network: "I can't reach the network just now, sir. Do check your connection and try again.",
-      timeout: "The server is taking its time, sir. I'd suggest trying again.",
-      key: "I'm afraid that API key is being rejected, sir. Might I suggest checking it in settings?",
-      quota: "We've exhausted our quota for the moment, sir. A brief intermission is in order.",
-      bad: "That request didn't agree with the server, sir. Do try again.",
-      server: "Something has gone awry on the server side, sir. Do try again shortly."
-    };
-    addMsg(msgs[kind] || msgs.server, 'jarvis-msg');
+    let text, badge;
+    if (err.name === 'AbortError') { text = 'Error: request timed out after 30 seconds.'; badge = 'TIMEOUT'; }
+    else if (err.kind === 'http') { text = `Error ${err.status}: ${String(err.message).slice(0, 260)}`; badge = `ERROR ${err.status}`; }
+    else if (err.kind === 'offline') { text = 'Error: device is offline.'; badge = 'OFFLINE'; }
+    else if (err.kind === 'empty') { text = `Error: ${err.message}`; badge = 'EMPTY REPLY'; }
+    else { text = `Network error: ${String(err.message || err).slice(0, 200)}`; badge = 'NETWORK ERROR'; }
+    addMsg(text, 'jarvis-msg');
     setState('idle');
-    flash(kind === 'key' ? 'INVALID API KEY' : kind === 'quota' ? 'QUOTA REACHED' : kind === 'offline' || kind === 'network' ? 'CONNECTION ERROR' : 'REQUEST FAILED');
+    flash(badge, 4000);
   } finally {
     clearTimeout(timeout);
     if (mine === session) fetchCtl = null;
