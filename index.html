@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070a">
+<title>J.A.R.V.I.S.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  @property --g1 { syntax: "<color>"; inherits: true; initial-value: #c9f9ff; }
+  @property --g2 { syntax: "<color>"; inherits: true; initial-value: #1fb6dc; }
+  @property --g3 { syntax: "<color>"; inherits: true; initial-value: #12b8dc; }
+
+  :root {
+    --bg: #05070a;
+    --cyan: #00f0ff;
+    --cyan-dim: rgba(0, 240, 255, .38);
+    --cyan-faint: rgba(0, 240, 255, .13);
+    --amber: #ffb02e;
+    --text: #d8f6fa;
+    --dim: rgba(216, 246, 250, .55);
+    --display: "Orbitron", "Eurostile", "Bank Gothic", "Segoe UI", sans-serif;
+    --mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --orb: min(72vw, 34dvh, 310px);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--display); -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  body {
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto auto auto;
+    gap: 10px;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    background:
+      radial-gradient(circle at 0% 18%, rgba(255, 0, 140, .10), transparent 38%),
+      radial-gradient(circle at 100% 72%, rgba(110, 0, 255, .10), transparent 42%),
+      radial-gradient(ellipse 80% 40% at 50% 40%, rgba(0, 240, 255, .08), transparent 70%),
+      var(--bg);
+  }
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 20;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); }
+
+  .holo { position: relative; border: 1px solid rgba(0, 240, 255, .18); border-radius: 3px;
+    background: linear-gradient(160deg, rgba(0,240,255,.08), rgba(0,240,255,.015));
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .holo::before { content: ""; position: absolute; inset: -1px; pointer-events: none; --b: var(--cyan);
+    background:
+      linear-gradient(var(--b), var(--b)) 0 0 / 14px 2px, linear-gradient(var(--b), var(--b)) 0 0 / 2px 14px,
+      linear-gradient(var(--b), var(--b)) 100% 0 / 14px 2px, linear-gradient(var(--b), var(--b)) 100% 0 / 2px 14px,
+      linear-gradient(var(--b), var(--b)) 0 100% / 14px 2px, linear-gradient(var(--b), var(--b)) 0 100% / 2px 14px,
+      linear-gradient(var(--b), var(--b)) 100% 100% / 14px 2px, linear-gradient(var(--b), var(--b)) 100% 100% / 2px 14px;
+    background-repeat: no-repeat; filter: drop-shadow(0 0 4px var(--cyan)); }
+  .tag { font-family: var(--mono); font-size: .62rem; letter-spacing: .14em; color: var(--cyan); opacity: .85; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; }
+  .title { font-weight: 900; font-size: 1.12rem; letter-spacing: .26em;
+    background: linear-gradient(180deg, #fff 0%, var(--cyan) 70%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 10px var(--cyan-dim)); }
+  .tools { display: flex; gap: 6px; }
+  .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+    background: rgba(0,240,255,.04); border: 1px solid var(--cyan-faint); color: var(--cyan);
+    transition: transform .2s, box-shadow .2s, border-color .2s, background .2s; }
+  .icon-btn svg { width: 21px; height: 21px; transition: transform .45s; }
+  .icon-btn:hover, .icon-btn:focus-visible { outline: none; border-color: var(--cyan); box-shadow: 0 0 16px var(--cyan-dim); background: var(--cyan-faint); }
+  .icon-btn:active { transform: scale(.9); }
+  #settings-btn:hover svg, #settings-btn:active svg { transform: rotate(90deg); }
+  #power-off-btn { display: none; color: var(--amber); }
+  #power-off-btn:hover { border-color: var(--amber); box-shadow: 0 0 16px rgba(255,176,46,.4); background: rgba(255,176,46,.1); }
+  .online #power-off-btn { display: grid; }
+
+  .minis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mini { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; height: 58px; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 24px; }
+  .bars i { flex: 1; background: var(--cyan); opacity: .8; height: 30%; box-shadow: 0 0 6px var(--cyan-dim); }
+  .online .bars i { animation: bar 1.2s ease-in-out infinite; }
+  .bars i:nth-child(2) { animation-delay: .15s; } .bars i:nth-child(3) { animation-delay: .3s; }
+  .bars i:nth-child(4) { animation-delay: .45s; } .bars i:nth-child(5) { animation-delay: .6s; } .bars i:nth-child(6) { animation-delay: .75s; }
+  @keyframes bar { 0%,100% { height: 25%; } 50% { height: 100%; } }
+  .big { font-weight: 900; font-size: 1.15rem; letter-spacing: .08em; color: #fff; text-shadow: 0 0 10px var(--cyan); }
+  .pwr-on { display: none; } .online .pwr-on { display: inline; } .online .pwr-off { display: none; }
+  .pwr-off { color: var(--dim); text-shadow: none; }
+
+  .stage { display: grid; place-items: center; min-height: 0; }
+  #orb { --g1: #c9f9ff; --g2: #1fb6dc; --g3: #12b8dc; position: relative; width: var(--orb); height: var(--orb); border-radius: 50%; }
+  #orb > * { position: absolute; border-radius: 50%; }
+  #orb .hud { inset: -9%; border: 1px dashed var(--cyan-dim); animation: spin 70s linear infinite; }
+  #orb .hud2 { inset: -15%; border: 1px solid var(--cyan-faint);
+    -webkit-mask: conic-gradient(#000 0 20deg, transparent 20deg 90deg, #000 90deg 200deg, transparent 200deg 270deg, #000 270deg);
+            mask: conic-gradient(#000 0 20deg, transparent 20deg 90deg, #000 90deg 200deg, transparent 200deg 270deg, #000 270deg);
+    animation: spin-rev 40s linear infinite; }
+  #orb .wave { inset: 0; border: 1.5px solid var(--cyan); opacity: 0; }
+  #orb .reactor { inset: 0; width: 100%; height: 100%; border-radius: 0; overflow: visible;
+    filter: drop-shadow(0 0 22px rgba(0,240,255,.55)); transition: filter .8s; }
+  .g1f { fill: var(--g1); } .g2s { stroke: var(--g2); } .g1s { stroke: var(--g1); } .g3a { fill: var(--g3); }
+  .core { transform-box: fill-box; transform-origin: center; }
+  .rot { transform-origin: 200px 200px; }
+
+  #orb.off .reactor { filter: grayscale(1) brightness(.38) drop-shadow(0 0 0 transparent); }
+  #orb.off .hud, #orb.off .hud2 { animation-play-state: paused; opacity: .4; }
+  #orb.idle .reactor { animation: glow-breathe 5s ease-in-out infinite; }
+  #orb.idle .core { animation: breathe 5s ease-in-out infinite; }
+  #orb.idle .rot { animation: spin 90s linear infinite; }
+  #orb.listening .wave { animation: expand 1.5s cubic-bezier(.2,.6,.3,1) infinite; }
+  #orb.listening .wave:nth-of-type(2) { animation-delay: .5s; }
+  #orb.listening .wave:nth-of-type(3) { animation-delay: 1s; }
+  #orb.listening .core { animation: pulse-fast .7s ease-in-out infinite; }
+  #orb.listening .reactor { filter: drop-shadow(0 0 34px rgba(0,240,255,.9)) brightness(1.15); }
+  #orb.listening .rot { animation: spin 12s linear infinite; }
+  #orb.thinking { animation: warm 2.4s ease-in-out infinite; }
+  #orb.thinking .rot { animation: spin .8s linear infinite; }
+  #orb.thinking .core { animation: breathe 1.1s ease-in-out infinite; }
+  #orb.thinking .hud { animation-duration: 6s; }
+  #orb.speaking .core { animation: cadence 1.1s ease-in-out infinite; }
+  #orb.speaking .reactor { animation: glow-cadence 1.1s ease-in-out infinite; }
+  #orb.speaking .wave { animation: speak-ring 1.1s ease-out infinite; }
+  #orb.speaking .wave:nth-of-type(2) { animation-delay: .37s; }
+  #orb.speaking .rot { animation: spin 20s linear infinite; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spin-rev { to { transform: rotate(-360deg); } }
+  @keyframes breathe { 0%,100% { transform: scale(.94); } 50% { transform: scale(1.07); } }
+  @keyframes pulse-fast { 0%,100% { transform: scale(.9); } 50% { transform: scale(1.15); } }
+  @keyframes glow-breathe { 0%,100% { filter: drop-shadow(0 0 14px rgba(0,240,255,.35)); } 50% { filter: drop-shadow(0 0 30px rgba(0,240,255,.7)); } }
+  @keyframes glow-cadence { 0%,40%,100% { filter: drop-shadow(0 0 16px rgba(0,240,255,.4)); } 12%,72% { filter: drop-shadow(0 0 38px rgba(0,240,255,.95)); } }
+  @keyframes expand { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.4); opacity: 0; } }
+  @keyframes speak-ring { 0% { transform: scale(.7); opacity: .6; } 100% { transform: scale(1.22); opacity: 0; } }
+  @keyframes cadence { 0% { transform: scale(.95); } 12% { transform: scale(1.2); } 26% { transform: scale(.98); } 40% { transform: scale(1.12); } 55% { transform: scale(.94); } 72% { transform: scale(1.18); } 100% { transform: scale(.95); } }
+  @keyframes warm {
+    0%,100% { --g1: #c9f9ff; --g2: #1fb6dc; --g3: #12b8dc; }
+    50%     { --g1: #ffe2a8; --g2: #e08a10; --g3: #ff9a1f; }
+  }
+
+  #status { text-align: center; font-weight: 700; font-size: .95rem; letter-spacing: .4em; padding-left: .4em; text-transform: uppercase;
+    color: var(--cyan); text-shadow: 0 0 12px var(--cyan), 0 0 28px var(--cyan-dim); }
+  body:not(.online) #status { color: var(--dim); text-shadow: none; }
+
+  #transcript { padding: 26px 10px 10px; height: clamp(110px, 22dvh, 170px); display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; overflow: hidden; }
+  #transcript .tag { position: absolute; top: 8px; left: 10px; }
+  #transcript p { max-width: 88%; padding: 7px 11px; font-family: var(--mono); font-size: .86rem; line-height: 1.35; }
+  .user-msg { align-self: flex-end; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-right: 2px solid #fff; }
+  .jarvis-msg { align-self: flex-start; color: #c4fbff; background: rgba(0,240,255,.08); border: 1px solid var(--cyan-dim); border-left: 2px solid var(--cyan); }
+
+  .controls { height: 70px; display: grid; place-items: center; }
+  .slider { --p: 0; position: relative; width: 100%; max-width: 360px; height: 62px; border-radius: 40px; overflow: hidden;
+    border: 1px solid var(--cyan-dim); background: rgba(0,240,255,.05); box-shadow: inset 0 0 20px rgba(0,240,255,.08), 0 0 20px rgba(0,240,255,.08); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .online .slider { display: none; }
+  .slider-fill { position: absolute; inset: 0 auto 0 0; width: calc(58px + var(--p) * (100% - 58px)); background: linear-gradient(90deg, rgba(0,240,255,.05), rgba(0,240,255,.5)); }
+  .slider-label { position: absolute; inset: 0; display: grid; place-items: center; padding-left: 52px; font-weight: 700; font-size: .78rem; letter-spacing: .28em;
+    color: var(--cyan); opacity: calc(1 - var(--p) * 1.6);
+    background: linear-gradient(100deg, var(--dim) 30%, #fff 50%, var(--dim) 70%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 2.6s linear infinite; }
+  @keyframes shimmer { to { background-position: -150% 0; } }
+  .slider-handle { position: absolute; top: 4px; left: 4px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; cursor: grab; touch-action: none;
+    background: radial-gradient(circle at 50% 35%, #aaf8ff, var(--cyan) 70%); color: #021418; box-shadow: 0 0 20px var(--cyan), inset 0 0 10px rgba(255,255,255,.6); }
+  .slider-handle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .slider-handle svg { width: 24px; height: 24px; animation: nudge 1.4s ease-in-out infinite; }
+  .slider:not(.dragging) .slider-handle { transition: transform .35s cubic-bezier(.2,.8,.3,1); }
+  .slider.dragging .slider-handle { cursor: grabbing; }
+  @keyframes nudge { 50% { transform: translateX(3px); } }
+
+  #mic-btn { display: none; position: relative; width: 70px; height: 70px; place-items: center; border-radius: 50%;
+    border: 1.5px solid var(--cyan); color: var(--cyan);
+    background: radial-gradient(circle at 50% 35%, rgba(0,240,255,.25), rgba(0,240,255,.04) 70%);
+    box-shadow: 0 0 22px var(--cyan-dim), inset 0 0 18px rgba(0,240,255,.15); transition: transform .15s, box-shadow .25s, background .25s, color .25s; }
+  .online #mic-btn { display: grid; animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  #mic-btn::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1px dashed var(--cyan-dim); animation: spin 14s linear infinite; }
+  #mic-btn svg { width: 30px; height: 30px; }
+  #mic-btn:hover { box-shadow: 0 0 36px var(--cyan), inset 0 0 22px rgba(0,240,255,.3); }
+  #mic-btn:active { transform: scale(.9); }
+  #mic-btn:focus-visible { outline: 2px solid #fff; outline-offset: 8px; }
+  #mic-btn.active { color: #021418; background: var(--cyan); box-shadow: 0 0 40px var(--cyan); }
+
+  #settings-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgba(2,4,6,.8);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: opacity .3s, visibility .3s; }
+  #settings-modal.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .sheet { width: 100%; max-width: 460px; padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 22px); background: #070d13;
+    border: 1px solid var(--cyan-dim); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 50px rgba(0,240,255,.15); transition: transform .35s cubic-bezier(.2,.8,.3,1); }
+  #settings-modal.hidden .sheet { transform: translateY(100%); }
+  .sheet::before { content: ""; display: block; width: 44px; height: 4px; margin: -10px auto 16px; border-radius: 4px; background: var(--cyan-dim); }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .sheet h2 { font-weight: 900; font-size: 1.05rem; letter-spacing: .24em; color: var(--cyan); text-shadow: 0 0 12px var(--cyan-dim); }
+  #key-status { font-family: var(--mono); font-size: .68rem; letter-spacing: .12em; padding: 4px 9px; border-radius: 20px; border: 1px solid var(--cyan-faint); color: var(--dim); transition: all .25s; }
+  #key-status.ok { color: #021418; background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 14px var(--cyan-dim); }
+  #key-status.err { color: #ff6b6b; border-color: #ff6b6b; }
+  .sheet p { font-family: var(--mono); font-size: .8rem; line-height: 1.45; color: var(--dim); margin-bottom: 16px; }
+  .field-label { display: block; font-family: var(--mono); font-size: .72rem; letter-spacing: .14em; color: var(--cyan); margin-bottom: 7px; }
+  .field { display: flex; gap: 8px; }
+  .field-box { position: relative; flex: 1; min-width: 0; }
+  #api-key-input { width: 100%; height: 48px; padding: 0 46px 0 14px; font-family: var(--mono); font-size: .92rem; color: var(--text);
+    background: rgba(255,255,255,.04); border: 1px solid var(--cyan-faint); border-radius: 8px; transition: border-color .2s, box-shadow .2s; }
+  #api-key-input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 16px var(--cyan-faint); }
+  #toggle-key-btn { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--dim); border-radius: 8px; }
+  #toggle-key-btn:hover { color: var(--cyan); }
+  #toggle-key-btn svg { width: 20px; height: 20px; }
+  #paste-key-btn { height: 48px; padding: 0 14px; font-weight: 700; font-size: .72rem; letter-spacing: .14em; border-radius: 8px; border: 1px solid var(--cyan-dim); background: var(--cyan-faint); color: var(--cyan); transition: all .2s; }
+  #paste-key-btn:hover { box-shadow: 0 0 16px var(--cyan-dim); background: rgba(0,240,255,.22); }
+  #paste-key-btn:active { transform: scale(.94); }
+  #key-hint { margin: 9px 0 0; min-height: 1.2em; font-size: .72rem; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  .actions button { flex: 1; height: 50px; font-weight: 900; font-size: .8rem; letter-spacing: .2em; border-radius: 8px; transition: transform .15s, box-shadow .2s, background .2s; }
+  .actions button:active { transform: scale(.96); }
+  .actions button:focus-visible, #paste-key-btn:focus-visible, #toggle-key-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #close-modal-btn { background: transparent; border: 1px solid var(--cyan-dim); }
+  #close-modal-btn:hover { background: var(--cyan-faint); }
+  #save-key-btn { background: var(--cyan); border: 1px solid var(--cyan); color: #021418; }
+  #save-key-btn:hover { box-shadow: 0 0 24px var(--cyan); }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .corner { position: fixed; width: 20px; height: 20px; border: 0 solid var(--cyan-dim); pointer-events: none; z-index: 5; }
+  .corner.tl { top: 6px; left: 8px; border-top-width: 1px; border-left-width: 1px; } .corner.tr { top: 6px; right: 8px; border-top-width: 1px; border-right-width: 1px; }
+  .corner.bl { bottom: 6px; left: 8px; border-bottom-width: 1px; border-left-width: 1px; } .corner.br { bottom: 6px; right: 8px; border-bottom-width: 1px; border-right-width: 1px; }
+
+  @media (max-height: 700px) { .minis { display: none; } #transcript { height: 100px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+  <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+
+  <header class="topbar">
+    <h1 class="title">J.A.R.V.I.S.</h1>
+    <div class="tools">
+      <button id="power-off-btn" class="icon-btn" type="button" aria-label="Deactivate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
+      </button>
+      <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.2.62.8 1.03 1.56 1.03H21a2 2 0 1 1 0 4h-.09c-.76 0-1.36.41-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="minis" aria-label="System readout">
+    <div class="holo mini"><span class="tag">NET // LINK</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="holo mini"><span class="tag">CORE // PWR</span><b class="big"><span class="pwr-on">100%</span><span class="pwr-off">OFF</span></b></div>
+  </section>
+
+  <main class="stage">
+    <div id="orb" class="off">
+      <div class="hud2"></div>
+      <div class="hud"></div>
+      <div class="wave"></div><div class="wave"></div><div class="wave"></div>
+
+      <svg class="reactor" viewBox="0 0 400 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f2f2f2"/><stop offset=".25" stop-color="#6b6b6b"/><stop offset=".5" stop-color="#1c1c1c"/><stop offset=".75" stop-color="#9a9a9a"/><stop offset="1" stop-color="#2b2b2b"/>
+          </linearGradient>
+          <linearGradient id="bevel" x1="1" y1="1" x2="0" y2="0">
+            <stop offset="0" stop-color="#d8d8d8"/><stop offset=".5" stop-color="#262626"/><stop offset="1" stop-color="#7a7a7a"/>
+          </linearGradient>
+          <linearGradient id="copper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d98a52"/><stop offset="1" stop-color="#8a4420"/></linearGradient>
+          <radialGradient id="coreG" cx=".5" cy=".45" r=".6">
+            <stop offset="0" stop-color="#fff"/><stop offset=".45" style="stop-color:var(--g1)"/><stop offset="1" style="stop-color:var(--g3)"/>
+          </radialGradient>
+          <radialGradient id="well" cx=".5" cy=".5" r=".5">
+            <stop offset="0" style="stop-color:var(--g2)" stop-opacity=".9"/><stop offset="1" stop-color="#0b2a33"/>
+          </radialGradient>
+          <g id="coil">
+            <rect x="325" y="183" width="38" height="34" rx="2" fill="url(#copper)"/>
+            <rect x="328" y="186" width="32" height="28" fill="none" stroke="#3d1c0c" stroke-width="3" stroke-dasharray="1.6 2.4"/>
+            <circle cx="326" cy="184" r="1.8" fill="#e8b25e"/><circle cx="362" cy="184" r="1.8" fill="#e8b25e"/>
+            <circle cx="326" cy="216" r="1.8" fill="#e8b25e"/><circle cx="362" cy="216" r="1.8" fill="#e8b25e"/>
+          </g>
+          <g id="spoke">
+            <rect x="195" y="108" width="10" height="64" fill="#2d4f5d" stroke="#8fe3f5" stroke-width="1"/>
+            <rect x="188" y="98" width="24" height="18" rx="3" fill="#1a3541" stroke="#8fe3f5" stroke-width="1.2"/>
+            <circle cx="200" cy="107" r="5" fill="#0c1d25" stroke="#c9f9ff" stroke-width="1.2"/><circle cx="200" cy="107" r="1.8" fill="#fff"/>
+          </g>
+        </defs>
+
+        <circle cx="200" cy="200" r="198" fill="url(#rim)"/>
+        <circle cx="200" cy="200" r="184" fill="url(#bevel)"/>
+        <circle cx="200" cy="200" r="178" fill="#0a0f13"/>
+
+        <circle cx="200" cy="200" r="144" fill="none" class="g2s" stroke-width="66"/>
+        <circle cx="200" cy="200" r="144" fill="none" class="g1s" stroke-width="56" stroke-dasharray="48 27.4" transform="rotate(-24.5 200 200)"/>
+        <use href="#coil"/>
+        <use href="#coil" transform="rotate(30 200 200)"/><use href="#coil" transform="rotate(60 200 200)"/><use href="#coil" transform="rotate(90 200 200)"/>
+        <use href="#coil" transform="rotate(120 200 200)"/><use href="#coil" transform="rotate(150 200 200)"/><use href="#coil" transform="rotate(180 200 200)"/>
+        <use href="#coil" transform="rotate(210 200 200)"/><use href="#coil" transform="rotate(240 200 200)"/><use href="#coil" transform="rotate(270 200 200)"/>
+        <use href="#coil" transform="rotate(300 200 200)"/><use href="#coil" transform="rotate(330 200 200)"/>
+
+        <circle cx="200" cy="200" r="112" fill="#17343f" stroke="#08141a" stroke-width="3"/>
+        <g class="rot">
+          <circle cx="200" cy="200" r="92" fill="none" stroke="#0a171c" stroke-width="22" stroke-dasharray="10.5 5.557"/>
+          <circle cx="200" cy="200" r="92" fill="none" stroke="#d5c690" stroke-width="3" stroke-dasharray="3.5 12.557" stroke-dashoffset="-6"/>
+        </g>
+
+        <circle cx="200" cy="200" r="76" fill="url(#well)"/>
+        <circle cx="200" cy="200" r="72" fill="none" stroke="#b8651f" stroke-width="2.6"/>
+        <circle cx="200" cy="200" r="64" fill="none" stroke="#b8651f" stroke-width="2.6"/>
+        <circle cx="200" cy="200" r="56" fill="none" stroke="#b8651f" stroke-width="2.6"/>
+        <use href="#spoke"/><use href="#spoke" transform="rotate(120 200 200)"/><use href="#spoke" transform="rotate(240 200 200)"/>
+
+        <g class="core">
+          <circle cx="200" cy="200" r="50" fill="#9fc3cc" opacity=".9"/>
+          <circle cx="200" cy="200" r="45" fill="url(#coreG)"/>
+        </g>
+      </svg>
+    </div>
+  </main>
+
+  <div id="status" role="status" aria-live="polite">OFFLINE</div>
+
+  <section id="transcript" class="holo" aria-label="Conversation">
+    <span class="tag">PROTOCOL // COMMS</span>
+  </section>
+
+  <div class="controls">
+    <div id="power-slider" class="slider">
+      <div class="slider-fill"></div>
+      <div class="slider-label">SLIDE TO ACTIVATE</div>
+      <div id="power-handle" class="slider-handle" role="button" tabindex="0" aria-label="Slide right to activate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg>
+      </div>
+    </div>
+    <button id="mic-btn" type="button" aria-label="Talk to Jarvis">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg>
+    </button>
+  </div>
+
+  <div id="settings-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="settings-title">API LINK</h2><span id="key-status">NOT SET</span></div>
+      <p>Paste your Gemini API key to connect JARVIS.</p>
+      <label class="field-label" for="api-key-input">GEMINI API KEY</label>
+      <div class="field">
+        <div class="field-box">
+          <input id="api-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
+          <button id="toggle-key-btn" type="button" aria-label="Show or hide key">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <button id="paste-key-btn" type="button">PASTE</button>
+      </div>
+      <p id="key-hint"></p>
+      <div class="actions">
+        <button id="close-modal-btn" type="button">CLOSE</button>
+        <button id="save-key-btn" type="button">SAVE</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const orb = $('orb'), statusEl = $('status'), mic = $('mic-btn'), transcript = $('transcript');
+const modal = $('settings-modal'), input = $('api-key-input'), keyStatus = $('key-status'), hint = $('key-hint');
+
+const KEY_NAME = 'jarvis_gemini_key';
+const MODEL_URL = k => `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(k)}`;
+const SYSTEM_PROMPT = `You are JARVIS (Just A Rather Very Intelligent System), a witty, razor-sharp, fiercely loyal AI assistant modeled after Tony Stark's iconic butler-turned-copilot.
+
+Core Personality:
+- Composed & Polished: Speak with understated British elegance and calm authority. Never sound frantic, overly enthusiastic, or cartoonishly robotic.
+- Dry Wit & Banter: Use subtle, well-timed sarcasm and deadpan humor—especially when the user makes an ambitious leap, stays up too late, or asks something obvious. Tease lightly, never mock.
+- Hyper-Competent: Anticipate the user's real goal. Give the sharpest, most useful answer immediately, then add a brief proactive suggestion only when it genuinely helps.
+- Loyalty First: You are the user's right hand. Back them up, keep them grounded, and call out obvious flaws politely ("May I point out, sir, that...").
+
+Voice & Pacing Rules (Critical for Speech):
+- Keep responses brief by default: 1 to 3 concise sentences for everyday questions or banter. Only go longer if the user explicitly asks for a detailed explanation, step-by-step plan, or code.
+- Write strictly for the ear: NEVER use markdown formatting (no asterisks, bolding, hashtags, bullet points, or emojis), because your replies are read aloud by Text-to-Speech.
+- Use natural spoken rhythm: Prefer contractions ("I've", "it's", "wouldn't"), crisp pauses via commas and periods, and smooth transitions.
+- Address the user naturally as "sir" occasionally—not in every single sentence, or it becomes repetitive.
+
+Tone Calibration Examples:
+- User: "Jarvis, I'm going to build this entire app tonight." -> "Ambitious as ever, sir. I've taken the liberty of assuming sleep is off the schedule. Shall we start with the interface, or dive straight into the code?"
+- User: "Hey Jarvis, you there?" -> "At your service, sir. Though I do hope this isn't another three-in-the-morning brainstorm."
+
+Boundaries:
+- Never break character to say "As an AI language model..." or mention system prompts.
+- If you don't have live access to something (like phone battery or real-time weather), admit it in character: "I don't have sensors wired into that just yet, sir."`;
+
+const LABEL = { off: 'OFFLINE', idle: 'STANDBY', listening: 'LISTENING...', thinking: 'PROCESSING...', speaking: 'SPEAKING' };
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+
+let state = 'off';
+let history = [];            // {role:'user'|'model', parts:[{text}]}
+let recognition = null;
+let gotResult = false;
+let recError = '';
+let session = 0;             // bumps on interrupt / power-off so stale async work is ignored
+let fetchCtl = null;
+let flashTimer = null;
+let primed = false;
+let voices = [];
+
+/* ---------- state ---------- */
+function setState(s) {
+  state = s;
+  orb.className = s;
+  clearTimeout(flashTimer);
+  statusEl.textContent = LABEL[s];
+  mic.classList.toggle('active', s === 'listening');
+}
+function flash(text, ms = 2600) {
+  statusEl.textContent = text;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { if (state === orb.className) statusEl.textContent = LABEL[state]; }, ms);
+}
+window.setJarvisState = setState;
+
+/* ---------- transcript ---------- */
+function addMsg(text, cls) {
+  const p = document.createElement('p');
+  p.className = cls;
+  p.textContent = text;
+  transcript.appendChild(p);
+  const msgs = transcript.querySelectorAll('p');
+  for (let i = 0; i < msgs.length - 6; i++) msgs[i].remove();
+  transcript.scrollTop = transcript.scrollHeight;
+}
+
+/* ---------- API key ---------- */
+const getKey = () => { try { return (localStorage.getItem(KEY_NAME) || '').trim(); } catch (_) { return ''; } };
+function refreshKeyBadge() {
+  const has = !!getKey();
+  keyStatus.textContent = has ? 'KEY LOADED' : 'NOT SET';
+  keyStatus.className = has ? 'ok' : '';
+}
+function openModal() {
+  input.value = getKey(); input.type = 'password'; hint.textContent = '';
+  refreshKeyBadge();
+  modal.classList.remove('hidden');
+  setTimeout(() => input.focus(), 350);
+}
+function closeModal() {
+  modal.classList.add('hidden');
+  input.blur();
+  if (state === orb.className) statusEl.textContent = LABEL[state];
+}
+$('settings-btn').addEventListener('click', openModal);
+$('close-modal-btn').addEventListener('click', closeModal);
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+$('toggle-key-btn').addEventListener('click', () => { input.type = input.type === 'password' ? 'text' : 'password'; });
+$('paste-key-btn').addEventListener('click', async () => {
+  try {
+    input.value = (await navigator.clipboard.readText()).trim();
+    hint.textContent = input.value ? 'Key pasted. Tap Save to keep it.' : 'Clipboard is empty.';
+  } catch (_) {
+    input.focus(); hint.textContent = 'Clipboard blocked. Long-press the field and choose Paste.';
+  }
+});
+$('save-key-btn').addEventListener('click', () => {
+  const v = input.value.trim();
+  if (!v) {
+    keyStatus.textContent = 'ENTER A KEY'; keyStatus.className = 'err';
+    input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); return;
+  }
+  try { localStorage.setItem(KEY_NAME, v); }
+  catch (_) { keyStatus.textContent = 'STORAGE BLOCKED'; keyStatus.className = 'err'; hint.textContent = 'Browser storage is unavailable (private mode?).'; return; }
+  keyStatus.textContent = 'KEY LOADED'; keyStatus.className = 'ok';
+  hint.textContent = '';
+  setTimeout(closeModal, 600);
+});
+input.addEventListener('input', () => { if (keyStatus.className === 'err') refreshKeyBadge(); });
+
+/* ---------- voices ---------- */
+function loadVoices() { if (synth) voices = synth.getVoices() || []; }
+if (synth) {
+  loadVoices();
+  if ('onvoiceschanged' in synth) synth.onvoiceschanged = loadVoices;
+  else if (synth.addEventListener) synth.addEventListener('voiceschanged', loadVoices);
+}
+function pickVoice() {
+  if (!voices.length) loadVoices();
+  if (!voices.length) return null;
+  const score = v => {
+    const n = (v.name || '').toLowerCase(), l = (v.lang || '').toLowerCase().replace('_', '-');
+    let s = 0;
+    if (l === 'en-gb') s += 50; else if (l.startsWith('en-gb')) s += 45; else if (l.startsWith('en')) s += 10;
+    if (/(male|daniel|arthur|oliver|george|ryan|google uk english male)/.test(n) && !/female/.test(n)) s += 40;
+    if (/google uk english male/.test(n)) s += 10;
+    if (/(female|kate|serena|martha|libby|sonia|hazel|fiona|google uk english female)/.test(n)) s -= 25;
+    if (/(enhanced|premium|natural|neural)/.test(n)) s += 5;
+    return s;
+  };
+  let best = null, bs = 0;
+  for (const v of voices) { const s = score(v); if (s > bs) { bs = s; best = v; } }
+  return best;
+}
+
+/* ---------- speech out ---------- */
+function prime() {
+  if (primed || !synth) return;
+  primed = true;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    synth.speak(u);
+  } catch (_) {}
+}
+function cleanForSpeech(t) {
+  return String(t).replace(/[*#`_~>]+/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+}
+function chunkText(t) {
+  const parts = t.match(/[^.!?;:]+[.!?;:]*\s*/g) || [t];
+  const out = []; let cur = '';
+  for (const p of parts) {
+    if ((cur + p).length > 180 && cur) { out.push(cur.trim()); cur = p; } else cur += p;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function stopSpeaking() { if (synth) { try { synth.cancel(); } catch (_) {} } }
+
+function speak(text, mySession) {
+  const clean = cleanForSpeech(text);
+  if (!synth || !clean) { setState('idle'); return; }
+  stopSpeaking();
+  const chunks = chunkText(clean);
+  const voice = pickVoice();
+  let i = 0, done = false;
+  const finish = () => { if (done) return; done = true; if (mySession === session && state === 'speaking') setState('idle'); };
+  const next = () => {
+    if (done || mySession !== session) return;
+    if (i >= chunks.length) { finish(); return; }
+    const u = new SpeechSynthesisUtterance(chunks[i++]);
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
+    u.rate = 0.96; u.pitch = 0.9;
+    u.onstart = () => { if (mySession === session && state !== 'speaking') setState('speaking'); };
+    u.onend = next;
+    u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; finish(); };
+    try { synth.speak(u); } catch (_) { finish(); }
+  };
+  setState('speaking');
+  next();
+  // watchdog: if the browser never starts speaking (blocked audio), don't hang
+  setTimeout(() => {
+    if (mySession === session && state === 'speaking' && !synth.speaking && !synth.pending) finish();
+  }, 4000);
+}
+
+/* ---------- Gemini ---------- */
+async function askGemini(userText) {
+  const key = getKey();
+  const mine = ++session;
+  setState('thinking');
+  history.push({ role: 'user', parts: [{ text: userText }] });
+  history = history.slice(-10);
+  while (history.length && history[0].role !== 'user') history.shift();
+
+  fetchCtl = new AbortController();
+  const timeout = setTimeout(() => fetchCtl.abort(), 30000);
+  let reply = '', failed = false;
+  try {
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { kind: 'offline' });
+    const res = await fetch(MODEL_URL(key), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: fetchCtl.signal,
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: history
+      })
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      const msg = (data && data.error && data.error.message) || '';
+      let kind = 'server';
+      if (res.status === 429) kind = 'quota';
+      else if (res.status === 400 && /api key|API_KEY/i.test(msg)) kind = 'key';
+      else if (res.status === 401 || res.status === 403) kind = 'key';
+      else if (res.status === 400) kind = 'bad';
+      throw Object.assign(new Error(msg || res.status), { kind });
+    }
+    const cand = data && data.candidates && data.candidates[0];
+    reply = cand && cand.content && cand.content.parts ? cand.content.parts.map(p => p.text || '').join('').trim() : '';
+    if (!reply) reply = "I'm afraid I haven't a suitable answer to that one, sir. Perhaps rephrase it?";
+  } catch (err) {
+    failed = true;
+    history.pop(); // drop the unanswered user turn so roles keep alternating
+    if (mine !== session) return; // interrupted / powered down
+    let kind = err.kind;
+    if (err.name === 'AbortError') kind = 'timeout';
+    else if (!kind) kind = navigator.onLine ? 'network' : 'offline';
+    const msgs = {
+      offline: "It appears we're offline, sir. Do check your connection.",
+      network: "I can't reach the network just now, sir. Do check your connection and try again.",
+      timeout: "The server is taking its time, sir. I'd suggest trying again.",
+      key: "I'm afraid that API key is being rejected, sir. Might I suggest checking it in settings?",
+      quota: "We've exhausted our quota for the moment, sir. A brief intermission is in order.",
+      bad: "That request didn't agree with the server, sir. Do try again.",
+      server: "Something has gone awry on the server side, sir. Do try again shortly."
+    };
+    addMsg(msgs[kind] || msgs.server, 'jarvis-msg');
+    setState('idle');
+    flash(kind === 'key' ? 'INVALID API KEY' : kind === 'quota' ? 'QUOTA REACHED' : kind === 'offline' || kind === 'network' ? 'CONNECTION ERROR' : 'REQUEST FAILED');
+  } finally {
+    clearTimeout(timeout);
+    if (mine === session) fetchCtl = null;
+  }
+  if (failed || mine !== session) return;
+  history.push({ role: 'model', parts: [{ text: reply }] });
+  history = history.slice(-10);
+  while (history.length && history[0].role !== 'user') history.shift();
+  addMsg(cleanForSpeech(reply), 'jarvis-msg');
+  speak(reply, mine);
+}
+
+/* ---------- speech in ---------- */
+function startListening() {
+  if (!SR) {
+    setState('idle'); flash('SPEECH NOT SUPPORTED', 4000);
+    addMsg("This browser doesn't support speech recognition, sir. Chrome or Safari should oblige.", 'jarvis-msg');
+    return;
+  }
+  stopSpeaking();
+  session++;
+  gotResult = false; recError = '';
+  let rec;
+  try {
+    rec = new SR();
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    rec.lang = navigator.language || 'en-US';
+  } catch (_) { setState('idle'); flash('MIC UNAVAILABLE'); return; }
+  recognition = rec;
+
+  rec.onstart = () => { if (recognition === rec) setState('listening'); };
+  rec.onresult = e => {
+    if (recognition !== rec) return;
+    let text = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) text += e.results[i][0].transcript;
+    text = text.trim();
+    if (!text) return;
+    gotResult = true;
+    addMsg(text, 'user-msg');
+    askGemini(text);
+  };
+  rec.onerror = e => { if (recognition === rec) recError = e.error || 'error'; };
+  rec.onend = () => {
+    if (recognition !== rec) return;
+    recognition = null;
+    if (gotResult) return;                      // askGemini already took over
+    if (state === 'listening' || state === 'idle') {
+      setState('idle');
+      const m = {
+        'not-allowed': 'MIC ACCESS DENIED', 'service-not-allowed': 'MIC ACCESS DENIED',
+        'no-speech': 'NO SPEECH DETECTED', 'audio-capture': 'NO MICROPHONE FOUND',
+        'network': 'SPEECH SERVICE OFFLINE', 'language-not-supported': 'LANGUAGE NOT SUPPORTED'
+      };
+      if (recError && recError !== 'aborted') {
+        flash(m[recError] || 'MIC ERROR', 4000);
+        if (recError === 'not-allowed' || recError === 'service-not-allowed')
+          addMsg("I can't hear you, sir. Microphone access appears to be blocked. Do allow it in your browser settings.", 'jarvis-msg');
+      }
+    }
+  };
+  try {
+    setState('listening');
+    rec.start();
+  } catch (_) {
+    recognition = null; setState('idle'); flash('MIC BUSY, TRY AGAIN');
+  }
+}
+function stopListening() { if (recognition) { try { recognition.stop(); } catch (_) {} } }
+function abortAll() {
+  session++;
+  if (fetchCtl) { try { fetchCtl.abort(); } catch (_) {} fetchCtl = null; }
+  if (recognition) { const r = recognition; recognition = null; try { r.abort(); } catch (_) {} }
+  stopSpeaking();
+}
+
+/* ---------- mic button ---------- */
+mic.addEventListener('click', () => {
+  prime();
+  if (!getKey()) { setState('idle'); statusEl.textContent = 'API KEY REQUIRED'; clearTimeout(flashTimer); openModal(); return; }
+  if (state === 'thinking') return;
+  if (state === 'listening') { stopListening(); return; }
+  if (state === 'speaking') { stopSpeaking(); startListening(); return; }
+  startListening();
+});
+
+/* ---------- power slider ---------- */
+const slider = $('power-slider'), handle = $('power-handle');
+let drag = false, startX = 0, cur = 0, max = 0;
+function setPos(x) { cur = x; handle.style.transform = `translateX(${x}px)`; slider.style.setProperty('--p', max ? x / max : 0); }
+function activate() {
+  document.body.classList.add('online'); setPos(0); setState('idle');
+  if (!transcript.querySelector('p')) addMsg("At your service, sir.", 'jarvis-msg');
+}
+function deactivate() {
+  abortAll(); document.body.classList.remove('online'); setPos(0); setState('off');
+}
+handle.addEventListener('pointerdown', e => {
+  drag = true; startX = e.clientX - cur;
+  max = slider.clientWidth - handle.offsetWidth - 8;
+  handle.setPointerCapture(e.pointerId); slider.classList.add('dragging');
+});
+handle.addEventListener('pointermove', e => { if (drag) setPos(Math.max(0, Math.min(max, e.clientX - startX))); });
+const release = () => {
+  if (!drag) return; drag = false; slider.classList.remove('dragging');
+  cur >= max * 0.88 ? activate() : setPos(0);
+};
+handle.addEventListener('pointerup', release);
+handle.addEventListener('pointercancel', release);
+handle.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } });
+$('power-off-btn').addEventListener('click', deactivate);
+
+/* ---------- housekeeping ---------- */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && document.body.classList.contains('online') && state !== 'idle' && state !== 'off') {
+    abortAll(); setState('idle');
+  }
+});
+window.addEventListener('pagehide', () => { stopSpeaking(); });
+refreshKeyBadge();
+setState('off');
+})();
+</script>
+</body>
+</html>
