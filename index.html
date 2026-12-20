@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#030a12" />
+  <title>J.A.R.V.I.S // MARK HUD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #020810;
+      --bg-grid: rgba(0, 238, 255, 0.055);
+      --panel: rgba(5, 20, 34, 0.72);
+      --cyan: #00f0ff;
+      --cyan-dim: rgba(0, 240, 255, 0.28);
+      --cyan-glow: rgba(0, 240, 255, 0.65);
+      --blue: #0077ff;
+      --amber: #ffb300;
+      --red: #ff2e55;
+      --green: #00ff9d;
+      --text: #e4fbff;
+      --muted: #76b6cc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    body {
+      font-family: "Rajdhani", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 50% 24%, rgba(0, 140, 255, 0.18) 0%, transparent 58%),
+        linear-gradient(var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 26px 26px, 26px 26px;
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Subtle CRT Hologram Scanlines */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 240, 255, 0.025) 0px,
+        rgba(0, 240, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 999;
+    }
+
+    /* HUD Frame Utility */
+    .hud-box {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--cyan-dim);
+      backdrop-filter: blur(8px);
+      box-shadow: inset 0 0 18px rgba(0, 240, 255, 0.06), 0 0 14px rgba(0, 240, 255, 0.08);
+      clip-path: polygon(
+        10px 0, 100% 0, 100% calc(100% - 10px),
+        calc(100% - 10px) 100%, 0 100%, 0 10px
+      );
+    }
+
+    .hud-box::before,
+    .hud-box::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: var(--cyan);
+      pointer-events: none;
+    }
+
+    .hud-box::before {
+      top: 0;
+      right: 0;
+      border-top: 2px solid var(--cyan);
+      border-right: 2px solid var(--cyan);
+    }
+
+    .hud-box::after {
+      bottom: 0;
+      left: 0;
+      border-bottom: 2px solid var(--cyan);
+      border-left: 2px solid var(--cyan);
+    }
+
+    /* Top HUD Header */
+    header {
+      padding: 10px 12px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+    }
+
+    .brand-block {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-title {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 1.08rem;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      text-shadow: 0 0 12px var(--cyan-glow);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      animation: dotBlink 1.8s infinite;
+    }
+
+    .brand-sub {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .hud-mini-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Interactive HUD Buttons */
+    .hud-btn {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 800;
+      font-size: 0.66rem;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(0, 240, 255, 0.08);
+      border: 1px solid var(--cyan-dim);
+      padding: 7px 10px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    }
+
+    .hud-btn:hover {
+      background: rgba(0, 240, 255, 0.18);
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.92);
+      background: rgba(0, 240, 255, 0.35);
+      box-shadow: 0 0 18px var(--cyan-glow);
+    }
+
+    .hud-btn.active-btn {
+      background: var(--cyan);
+      color: #02101a;
+      border-color: #ffffff;
+      box-shadow: 0 0 16px var(--cyan-glow);
+    }
+
+    .hud-btn.danger-btn {
+      color: #ff6b86;
+      border-color: rgba(255, 46, 85, 0.45);
+      background: rgba(255, 46, 85, 0.1);
+    }
+
+    .hud-btn.danger-btn:active {
+      background: var(--red);
+      color: #fff;
+    }
+
+    /* Section Navigation Tabs */
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 800;
+      font-size: 0.74rem;
+      letter-spacing: 1.5px;
+      padding: 9px 10px;
+      border: 1px solid var(--cyan-dim);
+      background: rgba(5, 20, 34, 0.7);
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.18s ease;
+      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    }
+
+    .tab-btn.active {
+      color: #02121d;
+      background: linear-gradient(135deg, #00f0ff, #00b8ff);
+      border-color: #aef9ff;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.45);
+    }
+
+    .tab-btn:active {
+      transform: scale(0.96);
+    }
+
+    .key-badge {
+      font-size: 0.6rem;
+      padding: 2px 5px;
+      border-radius: 3px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+    }
+
+    .key-badge.ok {
+      background: rgba(0, 255, 157, 0.2);
+      color: var(--green);
+      border: 1px solid var(--green);
+    }
+
+    .key-badge.missing {
+      background: rgba(255, 46, 85, 0.25);
+      color: #ff6b86;
+      border: 1px solid var(--red);
+    }
+
+    .tab-btn.active .key-badge.ok {
+      background: #022b1c;
+      color: var(--green);
+    }
+
+    .tab-btn.active .key-badge.missing {
+      background: #3b0813;
+      color: #ff8fa3;
+    }
+
+    /* Views */
+    .view-section {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 4px 12px 10px;
+      gap: 8px;
+    }
+
+    .view-section.active {
+      display: flex;
+    }
+
+    /* === ARC REACTOR HUD PANEL === */
+    .reactor-stage {
+      padding: 10px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .hud-strip {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: "Orbitron", sans-serif;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .reactor-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .side-telemetry {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--muted);
+    }
+
+    .side-telemetry.right {
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    .metric-val {
+      font-family: "Orbitron", sans-serif;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--cyan);
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.45);
+    }
+
+    /* Waveform Bars (like HUD right module) */
+    .wave-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 24px;
+    }
+
+    .wave-bar {
+      width: 3px;
+      height: 5px;
+      background: var(--cyan);
+      box-shadow: 0 0 6px var(--cyan);
+      border-radius: 2px;
+      transition: height 0.12s ease, background 0.2s ease;
+    }
+
+    /* Arc Reactor Container */
+    .reactor-wrap {
+      position: relative;
+      width: 164px;
+      height: 164px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .hud-outer-ring {
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(0, 240, 255, 0.45);
+      animation: spinCW 22s linear infinite;
+      pointer-events: none;
+    }
+
+    .hud-outer-ring-2 {
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      border-top-color: var(--cyan);
+      border-bottom-color: var(--cyan);
+      animation: spinCCW 12s linear infinite;
+      pointer-events: none;
+    }
+
+    #arcReactorSvg {
+      width: 146px;
+      height: 146px;
+      filter: drop-shadow(0 0 14px rgba(0, 240, 255, 0.55));
+      transition: transform 0.22s ease, filter 0.25s ease;
+    }
+
+    .reactor-wrap:active #arcReactorSvg {
+      transform: scale(0.95);
+    }
+
+    /* Reactor Dynamic States */
+    .reactor-wrap.idle #coreGlowGroup {
+      animation: reactorBreathe 3s ease-in-out infinite;
+      transform-origin: 150px 150px;
+    }
+
+    .reactor-wrap.listening #arcReactorSvg {
+      filter: drop-shadow(0 0 24px rgba(255, 46, 85, 0.95));
+    }
+    .reactor-wrap.listening .hud-outer-ring {
+      border-color: rgba(255, 46, 85, 0.85);
+      animation-duration: 4s;
+    }
+    .reactor-wrap.listening .hud-outer-ring-2 {
+      border-top-color: var(--red);
+      border-bottom-color: var(--red);
+      animation-duration: 2.5s;
+    }
+    .reactor-wrap.listening #coreGlowGroup {
+      animation: reactorPulseFast 0.7s ease-in-out infinite;
+      transform-origin: 150px 150px;
+    }
+    .reactor-wrap.listening .reactor-energy {
+      filter: hue-rotate(155deg) saturate(2.2) brightness(1.1);
+    }
+
+    .reactor-wrap.thinking #arcReactorSvg {
+      filter: drop-shadow(0 0 24px rgba(255, 179, 0, 0.95));
+    }
+    .reactor-wrap.thinking .hud-outer-ring {
+      border-color: rgba(255, 179, 0, 0.85);
+      animation-duration: 2.5s;
+    }
+    .reactor-wrap.thinking #slottedRingGroup {
+      animation: spinCW 2.2s linear infinite;
+      transform-origin: 150px 150px;
+    }
+    .reactor-wrap.thinking .reactor-energy {
+      filter: hue-rotate(-145deg) saturate(2.2) brightness(1.1);
+    }
+
+    .reactor-wrap.speaking #arcReactorSvg {
+      filter: drop-shadow(0 0 28px rgba(0, 240, 255, 1));
+    }
+    .reactor-wrap.speaking .hud-outer-ring {
+      animation-duration: 5s;
+    }
+    .reactor-wrap.speaking #coreGlowGroup {
+      animation: reactorSpeak 0.35s ease-in-out infinite alternate;
+      transform-origin: 150px 150px;
+    }
+
+    .status-banner {
+      margin-top: 6px;
+      font-family: "Orbitron", sans-serif;
+      font-weight: 800;
+      font-size: 0.72rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+      text-align: center;
+      min-height: 18px;
+    }
+
+    /* === TRANSCRIPT HUD LOG === */
+    .chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 110px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.18);
+      font-family: "Orbitron", sans-serif;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      color: var(--muted);
+    }
+
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      scroll-behavior: smooth;
+    }
+
+    .msg {
+      max-width: 88%;
+      padding: 9px 12px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      line-height: 1.38;
+      letter-spacing: 0.3px;
+      word-wrap: break-word;
+      clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: rgba(0, 119, 255, 0.24);
+      border: 1px solid rgba(0, 162, 255, 0.55);
+      color: #ffffff;
+    }
+
+    .msg.jarvis {
+      align-self: flex-start;
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: #d9fcff;
+    }
+
+    .msg.error {
+      align-self: center;
+      max-width: 96%;
+      background: rgba(255, 46, 85, 0.18);
+      border: 1px solid rgba(255, 46, 85, 0.65);
+      color: #ff9eb0;
+      font-size: 0.84rem;
+    }
+
+    /* === INTERACTIVE CONTROLS + SLIDE-FROM-LEFT BAR === */
+    .controls-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Slide from Left to Activate Track */
+    .slider-track {
+      position: relative;
+      height: 54px;
+      width: 100%;
+      background: rgba(4, 18, 32, 0.92);
+      border: 1.5px solid var(--cyan);
+      box-shadow: inset 0 0 16px rgba(0, 240, 255, 0.16), 0 0 16px rgba(0, 240, 255, 0.2);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      touch-action: none;
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+    }
+
+    .slider-track.active-state {
+      border-color: var(--red);
+      box-shadow: inset 0 0 16px rgba(255, 46, 85, 0.25), 0 0 18px rgba(255, 46, 85, 0.35);
+    }
+
+    .slider-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(0, 240, 255, 0.15), rgba(0, 240, 255, 0.55));
+      pointer-events: none;
+      transition: width 0.18s ease;
+    }
+
+    .slider-track.dragging .slider-fill,
+    .slider-track.dragging .slider-thumb {
+      transition: none;
+    }
+
+    .slider-label {
+      width: 100%;
+      text-align: center;
+      padding-left: 38px;
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 0.78rem;
+      letter-spacing: 2.2px;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+      pointer-events: none;
+      animation: shimmerText 2s linear infinite;
+    }
+
+    .slider-track.active-state .slider-label {
+      color: #ff6b86;
+      text-shadow: 0 0 10px rgba(255, 46, 85, 0.7);
+    }
+
+    .slider-thumb {
+      position: absolute;
+      left: 5px;
+      top: 5px;
+      width: 44px;
+      height: 42px;
+      background: linear-gradient(135deg, #00f0ff, #0077ff);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 0 16px var(--cyan-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #02121d;
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 1rem;
+      cursor: grab;
+      z-index: 2;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    }
+
+    .slider-track.active-state .slider-thumb {
+      background: linear-gradient(135deg, #ff4d6d, #b80028);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(255, 46, 85, 0.85);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .text-input {
+      flex: 1;
+      background: rgba(5, 22, 38, 0.88);
+      border: 1px solid var(--cyan-dim);
+      color: var(--text);
+      font-family: "Rajdhani", sans-serif;
+      font-weight: 700;
+      font-size: 0.98rem;
+      padding: 10px 13px;
+      outline: none;
+      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    }
+
+    .text-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+    }
+
+    .send-btn {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 0.74rem;
+      letter-spacing: 1.5px;
+      padding: 11px 16px;
+      background: linear-gradient(135deg, #00f0ff, #0099ff);
+      color: #02121d;
+      border: 1px solid #b8fbff;
+      cursor: pointer;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+      clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    }
+
+    .send-btn:active {
+      transform: scale(0.93);
+      box-shadow: 0 0 22px var(--cyan);
+    }
+
+    /* === SEPARATE API CONFIG SECTION === */
+    .api-section-scroll {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 10px;
+    }
+
+    .api-card {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .api-title {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 0.92rem;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.45);
+    }
+
+    .api-desc {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 700;
+      font-size: 0.66rem;
+      letter-spacing: 1.6px;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .key-input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .hud-input,
+    .hud-select {
+      width: 100%;
+      padding: 11px 12px;
+      background: rgba(2, 12, 22, 0.92);
+      border: 1px solid var(--cyan-dim);
+      color: #ffffff;
+      font-family: "Rajdhani", sans-serif;
+      font-weight: 700;
+      font-size: 0.98rem;
+      outline: none;
+    }
+
+    .hud-input:focus,
+    .hud-select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+    }
+
+    .hud-select option {
+      background: #041322;
+      color: #ffffff;
+    }
+
+    .api-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .primary-hud-btn {
+      width: 100%;
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 0.78rem;
+      letter-spacing: 1.8px;
+      padding: 13px;
+      border: 1px solid #c2fcff;
+      background: linear-gradient(135deg, #00f0ff, #008cff);
+      color: #02121d;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+      clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+    }
+
+    .primary-hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .test-output {
+      font-family: "Orbitron", sans-serif;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 10px 12px;
+      border: 1px solid var(--cyan-dim);
+      background: rgba(0, 240, 255, 0.06);
+      color: var(--muted);
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+    }
+
+    .test-output.ok {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(0, 255, 157, 0.1);
+    }
+
+    .test-output.fail {
+      border-color: var(--red);
+      color: #ff8097;
+      background: rgba(255, 46, 85, 0.12);
+    }
+
+    /* Animations */
+    @keyframes spinCW { to { transform: rotate(360deg); } }
+    @keyframes spinCCW { to { transform: rotate(-360deg); } }
+    @keyframes dotBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes reactorBreathe {
+      0%, 100% { transform: scale(0.97); opacity: 0.92; }
+      50% { transform: scale(1.05); opacity: 1; }
+    }
+    @keyframes reactorPulseFast {
+      0%, 100% { transform: scale(0.96); }
+      50% { transform: scale(1.1); }
+    }
+    @keyframes reactorSpeak {
+      from { transform: scale(0.98); opacity: 0.9; }
+      to { transform: scale(1.09); opacity: 1; }
+    }
+    @keyframes shimmerText {
+      0%, 100% { opacity: 0.95; }
+      50% { opacity: 0.55; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HUD HEADER -->
+  <header>
+    <div class="hud-box top-bar">
+      <div class="brand-block">
+        <div class="brand-title">
+          <span class="pulse-dot"></span>
+          <span>J.A.R.V.I.S</span>
+        </div>
+        <div class="brand-sub">STARK HUD // NEURAL CORE v2.5</div>
+      </div>
+      <div class="hud-mini-actions">
+        <button class="hud-btn active-btn" id="sfxBtn">SFX: ON</button>
+        <button class="hud-btn danger-btn" id="clearBtn">WIPE</button>
+      </div>
+    </div>
+
+    <!-- SEPARATE SECTION NAVIGATION -->
+    <div class="nav-tabs">
+      <button class="tab-btn active" id="tabHudBtn">
+        <span>01 // ARC HUD</span>
+      </button>
+      <button class="tab-btn" id="tabApiBtn">
+        <span>02 // API KEY</span>
+        <span class="key-badge missing" id="keyBadge">NO KEY</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SECTION 1: MAIN ARC REACTOR & VOICE HUD -->
+  <section class="view-section active" id="hudView">
+    <div class="hud-box reactor-stage" id="reactorStage">
+      <div class="hud-strip">
+        <span>PROTOCOL // ENGAGE</span>
+        <span id="coreModeLabel">MODE: STANDBY</span>
+      </div>
+
+      <div class="reactor-row">
+        <div class="side-telemetry">
+          <div>ARC OUTPUT</div>
+          <div class="metric-val" id="powerVal">3.2 GJ/S</div>
+          <div>GESTURE</div>
+          <div class="metric-val">SLIDE &gt;&gt;</div>
+        </div>
+
+        <!-- IRON MAN ARC REACTOR SVG -->
+        <div class="reactor-wrap idle" id="reactorWrap" title="Tap or swipe right to activate">
+          <div class="hud-outer-ring"></div>
+          <div class="hud-outer-ring-2"></div>
+
+          <svg id="arcReactorSvg" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- Outer Brushed Gunmetal Bezel -->
+              <linearGradient id="metalBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#14181e"/>
+                <stop offset="22%" stop-color="#606973"/>
+                <stop offset="45%" stop-color="#1c222a"/>
+                <stop offset="70%" stop-color="#76808b"/>
+                <stop offset="100%" stop-color="#0f1318"/>
+              </linearGradient>
+
+              <linearGradient id="innerRim" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#3d4752"/>
+                <stop offset="50%" stop-color="#131920"/>
+                <stop offset="100%" stop-color="#4e5966"/>
+              </linearGradient>
+
+              <!-- Glowing Outer Arc Plasma -->
+              <radialGradient id="arcRingGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="56%" stop-color="#0077b6" stop-opacity="0.2"/>
+                <stop offset="68%" stop-color="#00e5ff" stop-opacity="0.95"/>
+                <stop offset="76%" stop-color="#e3ffff" stop-opacity="1"/>
+                <stop offset="84%" stop-color="#00c8ff" stop-opacity="0.95"/>
+                <stop offset="92%" stop-color="#003d66" stop-opacity="0.4"/>
+              </radialGradient>
+
+              <!-- Center Plasma Core -->
+              <radialGradient id="centerPlasma" cx="46%" cy="44%" r="54%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="42%" stop-color="#c4fcff"/>
+                <stop offset="76%" stop-color="#35e4ff"/>
+                <stop offset="100%" stop-color="#0097c4"/>
+              </radialGradient>
+
+              <!-- Copper Coil Gradient -->
+              <linearGradient id="copperGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#612c11"/>
+                <stop offset="30%" stop-color="#c96e38"/>
+                <stop offset="55%" stop-color="#e3925d"/>
+                <stop offset="80%" stop-color="#8f431b"/>
+                <stop offset="100%" stop-color="#471d09"/>
+              </linearGradient>
+
+              <!-- Strut Metallic Gradient -->
+              <linearGradient id="strutMetal" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#1a2c38"/>
+                <stop offset="50%" stop-color="#46697d"/>
+                <stop offset="100%" stop-color="#13222c"/>
+              </linearGradient>
+
+              <filter id="neonBlur" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Outer Dark Metal Housing -->
+            <circle cx="150" cy="150" r="146" fill="url(#metalBezel)" stroke="#070a0d" stroke-width="3"/>
+            <circle cx="150" cy="150" r="126" fill="#07131d" stroke="#2c3742" stroke-width="3"/>
+
+            <!-- Glowing Energy Chamber -->
+            <g class="reactor-energy">
+              <circle cx="150" cy="150" r="122" fill="url(#arcRingGlow)" filter="url(#neonBlur)"/>
+            </g>
+
+            <!-- 10 Copper Wire Coils (populated cleanly via JS) -->
+            <g id="coilsGroup"></g>
+
+            <!-- Inner Dark Mechanical Ring + 24 Slotted Vents -->
+            <g id="slottedRingGroup">
+              <circle cx="150" cy="150" r="76" fill="none" stroke="url(#innerRim)" stroke-width="22"/>
+              <circle cx="150" cy="150" r="87" fill="none" stroke="#183242" stroke-width="2"/>
+              <circle cx="150" cy="150" r="65" fill="none" stroke="#1a3444" stroke-width="2"/>
+              <g id="slotsGroup"></g>
+            </g>
+
+            <!-- Dark Core Cavity + Concentric Copper Rings -->
+            <circle cx="150" cy="150" r="64" fill="#07141f"/>
+            <circle cx="150" cy="150" r="57" fill="none" stroke="#b95d28" stroke-width="3.2" opacity="0.9"/>
+            <circle cx="150" cy="150" r="50" fill="none" stroke="#d47a42" stroke-width="2.6" opacity="0.85"/>
+            <circle cx="150" cy="150" r="43" fill="none" stroke="#94471b" stroke-width="2.2" opacity="0.85"/>
+
+            <!-- Subtle Radial Inner Lines -->
+            <line x1="150" y1="86" x2="150" y2="214" stroke="#26546b" stroke-width="1.5" opacity="0.6"/>
+            <line x1="86" y1="150" x2="214" y2="150" stroke="#26546b" stroke-width="1.5" opacity="0.6"/>
+
+            <!-- 3 Radial Mounting Struts (12, 4, 8 o'clock matching Arc Reactor) -->
+            <g id="strutsGroup"></g>
+
+            <!-- Central Plasma Core -->
+            <g id="coreGlowGroup" class="reactor-energy">
+              <circle cx="150" cy="150" r="37" fill="#183c4f" stroke="#53c7e8" stroke-width="2.2"/>
+              <circle cx="150" cy="150" r="33" fill="url(#centerPlasma)" filter="url(#neonBlur)"/>
+              <circle cx="144" cy="143" r="11" fill="#ffffff" opacity="0.45"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="side-telemetry right">
+          <div>QUANTUM WAV</div>
+          <div class="wave-bars" id="waveBars"></div>
+          <div>LINK</div>
+          <div class="metric-val" id="linkStatusVal">READY</div>
+        </div>
+      </div>
+
+      <div class="status-banner" id="statusText">SLIDE LEFT TO RIGHT TO ENGAGE</div>
+    </div>
+
+    <!-- HOLOGRAPHIC COMMS TRANSCRIPT -->
+    <div class="hud-box chat-panel">
+      <div class="panel-header">
+        <span>COMMS // LIVE STREAM</span>
+        <span id="modelTag">GEMINI-2.5-FLASH</span>
+      </div>
+      <div class="chat-box" id="chatBox">
+        <div class="msg jarvis">
+          Arc Reactor online, sir. Slide the activation bar from the left or tap the reactor whenever you're ready.
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE SLIDE-TO-ACTIVATE + TEXT COMMAND -->
+    <div class="controls-wrap">
+      <div class="slider-track" id="sliderTrack">
+        <div class="slider-fill" id="sliderFill"></div>
+        <div class="slider-thumb" id="sliderThumb">&raquo;</div>
+        <div class="slider-label" id="sliderLabel">SLIDE TO ACTIVATE JARVIS &raquo;&raquo;</div>
+      </div>
+
+      <div class="input-row">
+        <input type="text" id="textInput" class="text-input" placeholder="ENTER DIRECT COMMAND..." autocomplete="off" />
+        <button class="send-btn" id="sendBtn">SEND</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: SEPARATE DEDICATED API KEY SECTION -->
+  <section class="view-section" id="apiView">
+    <div class="api-section-scroll">
+      <div class="hud-box api-card">
+        <div class="api-title">API CORE // NEURAL KEY VAULT</div>
+        <div class="api-desc">
+          Paste your free Gemini API Key from <strong>aistudio.google.com</strong> below. Your key stays stored locally on your phone browser only.
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="apiKeyInput">GEMINI API KEY</label>
+          <div class="key-input-row">
+            <input type="password" id="apiKeyInput" class="hud-input" placeholder="AIzaSy..." autocomplete="off" />
+            <button class="hud-btn" id="toggleKeyBtn">SHOW</button>
+          </div>
+        </div>
+
+        <div class="api-btn-grid">
+          <button class="hud-btn" id="pasteKeyBtn">PASTE KEY</button>
+          <button class="hud-btn danger-btn" id="removeKeyBtn">CLEAR KEY</button>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="modelSelect">AI MODEL ENGINE</label>
+          <select id="modelSelect" class="hud-select">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra Fast)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="langSelect">VOICE INPUT LANGUAGE</label>
+          <select id="langSelect" class="hud-select">
+            <option value="en-IN">English / Hinglish (India)</option>
+            <option value="hi-IN">Hindi (India)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+        </div>
+
+        <div class="api-btn-grid">
+          <button class="hud-btn" id="testKeyBtn">TEST CONNECTION</button>
+          <button class="hud-btn" id="backToHudBtn">RETURN TO HUD</button>
+        </div>
+
+        <div class="test-output" id="testOutput">DIAGNOSTIC: AWAITING INPUT</div>
+
+        <button class="primary-hud-btn" id="saveSettingsBtn">SAVE &amp; ENGAGE ARC CORE</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const SYSTEM_PROMPT = `You are J.A.R.V.I.S., a sharp, witty, ultra-competent AI assistant inspired by Iron Man's JARVIS with a subtle touch of Tony Stark's dry humour.
+Rules:
+- Keep responses punchy and concise (1 to 3 short sentences) because they are spoken aloud on a phone.
+- Reply in the same language the user uses (English or natural Hinglish in Latin letters).
+- Never use markdown characters like asterisks, bullet points, or hashtags.
+- Be confident, sharp, and occasionally call the user "sir" naturally.`;
+
+    // === 1. BUILD DETAILED ARC REACTOR SVG GEOMETRY ===
+    (function buildArcReactorGeometry() {
+      const NS = "http://www.w3.org/2000/svg";
+      const el = (tag, attrs) => {
+        const node = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        return node;
+      };
+
+      // 10 Copper Coils evenly around outer plasma ring
+      const coilsGroup = document.getElementById("coilsGroup");
+      for (let i = 0; i < 10; i++) {
+        const angle = i * 36;
+        const g = el("g", { transform: `rotate(${angle} 150 150)` });
+        // Metallic bracket base
+        g.appendChild(el("rect", {
+          x: 136, y: 27, width: 28, height: 26, rx: 3,
+          fill: "#162632", stroke: "#3b8aa8", "stroke-width": "1.2"
+        }));
+        // Copper winding block
+        g.appendChild(el("rect", {
+          x: 139, y: 29, width: 22, height: 22, rx: 2,
+          fill: "url(#copperGrad)"
+        }));
+        // Fine copper wire striations
+        for (let wx = 142; wx <= 158; wx += 3) {
+          g.appendChild(el("line", {
+            x1: wx, y1: 29, x2: wx, y2: 51,
+            stroke: "#4a1e0a", "stroke-width": "0.9", opacity: "0.7"
+          }));
+        }
+        // Corner copper rivets
+        [[140, 32], [160, 32], [140, 48], [160, 48]].forEach(([cx, cy]) => {
+          g.appendChild(el("circle", { cx, cy, r: 1.5, fill: "#ffd38a" }));
+        });
+        coilsGroup.appendChild(g);
+      }
+
+      // 24 Slotted Vents around inner gunmetal ring
+      const slotsGroup = document.getElementById("slotsGroup");
+      for (let i = 0; i < 24; i++) {
+        const angle = i * 15;
+        const g = el("g", { transform: `rotate(${angle} 150 150)` });
+        g.appendChild(el("rect", {
+          x: 146.5, y: 69, width: 7, height: 13, rx: 2.5,
+          fill: "#040b12", stroke: "#2d4c5e", "stroke-width": "0.9"
+        }));
+        slotsGroup.appendChild(g);
+      }
+
+      // 3 Heavy Radial Struts (12 o'clock, 4 o'clock, 8 o'clock)
+      const strutsGroup = document.getElementById("strutsGroup");
+      [0, 120, 240].forEach((angle) => {
+        const g = el("g", { transform: `rotate(${angle} 150 150)` });
+        // Strut beam
+        g.appendChild(el("rect", {
+          x: 143, y: 69, width: 14, height: 47, rx: 2,
+          fill: "url(#strutMetal)", stroke: "#3b8ea8", "stroke-width": "1.2"
+        }));
+        // Center groove
+        g.appendChild(el("line", {
+          x1: 150, y1: 78, x2: 150, y2: 112,
+          stroke: "#09151f", "stroke-width": "2.4"
+        }));
+        // Outer mount plate & circular bolt
+        g.appendChild(el("rect", {
+          x: 139, y: 63, width: 22, height: 21, rx: 4,
+          fill: "#1b3342", stroke: "#58d4f5", "stroke-width": "1.4"
+        }));
+        g.appendChild(el("circle", {
+          cx: 150, cy: 73.5, r: 5.5,
+          fill: "#b8f7ff", stroke: "#0e222e", "stroke-width": "1.5"
+        }));
+        g.appendChild(el("circle", { cx: 150, cy: 73.5, r: 2.3, fill: "#0a1824" }));
+        strutsGroup.appendChild(g);
+      });
+
+      // Build Quantum Waveform Bars
+      const waveContainer = document.getElementById("waveBars");
+      for (let i = 0; i < 12; i++) {
+        const bar = document.createElement("div");
+        bar.className = "wave-bar";
+        waveContainer.appendChild(bar);
+      }
+    })();
+
+    // === 2. DOM ELEMENTS & STATE ===
+    const tabHudBtn = document.getElementById("tabHudBtn");
+    const tabApiBtn = document.getElementById("tabApiBtn");
+    const hudView = document.getElementById("hudView");
+    const apiView = document.getElementById("apiView");
+    const keyBadge = document.getElementById("keyBadge");
+
+    const reactorWrap = document.getElementById("reactorWrap");
+    const reactorStage = document.getElementById("reactorStage");
+    const statusText = document.getElementById("statusText");
+    const coreModeLabel = document.getElementById("coreModeLabel");
+    const powerVal = document.getElementById("powerVal");
+    const linkStatusVal = document.getElementById("linkStatusVal");
+    const modelTag = document.getElementById("modelTag");
+    const chatBox = document.getElementById("chatBox");
+    const waveBars = Array.from(document.querySelectorAll(".wave-bar"));
+
+    const sliderTrack = document.getElementById("sliderTrack");
+    const sliderFill = document.getElementById("sliderFill");
+    const sliderThumb = document.getElementById("sliderThumb");
+    const sliderLabel = document.getElementById("sliderLabel");
+
+    const textInput = document.getElementById("textInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const sfxBtn = document.getElementById("sfxBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    // API Section Elements
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const toggleKeyBtn = document.getElementById("toggleKeyBtn");
+    const pasteKeyBtn = document.getElementById("pasteKeyBtn");
+    const removeKeyBtn = document.getElementById("removeKeyBtn");
+    const modelSelect = document.getElementById("modelSelect");
+    const langSelect = document.getElementById("langSelect");
+    const testKeyBtn = document.getElementById("testKeyBtn");
+    const backToHudBtn = document.getElementById("backToHudBtn");
+    const testOutput = document.getElementById("testOutput");
+    const saveSettingsBtn = document.getElementById("saveSettingsBtn");
+
+    let conversationHistory = [];
+    let currentState = "idle"; // idle | listening | thinking | speaking
+    let recognition = null;
+    let availableVoices = [];
+    let sfxEnabled = true;
+    let audioCtx = null;
+
+    // === 3. SCI-FI HUD SOUND EFFECTS & HAPTICS ===
+    function haptic(ms = 22) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch (e) {}
+      }
+    }
+
+    function playHudTone(freq = 720, duration = 0.08, type = "sine", endFreq = null) {
+      if (!sfxEnabled) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playEngageSound() {
+      playHudTone(420, 0.12, "triangle", 980);
+      setTimeout(() => playHudTone(980, 0.11, "sine", 1320), 80);
+      haptic(35);
+    }
+
+    function playClickSound() {
+      playHudTone(680, 0.055, "sine", 860);
+      haptic(15);
+    }
+
+    // === 4. ANIMATED QUANTUM WAVEFORM ===
+    setInterval(() => {
+      waveBars.forEach((bar) => {
+        let min = 4, max = 9, color = "#00f0ff";
+        if (currentState === "listening") {
+          min = 6; max = 24; color = "#ff2e55";
+        } else if (currentState === "thinking") {
+          min = 8; max = 20; color = "#ffb300";
+        } else if (currentState === "speaking") {
+          min = 7; max = 24; color = "#00f0ff";
+        }
+        const h = Math.floor(Math.random() * (max - min + 1)) + min;
+        bar.style.height = h + "px";
+        bar.style.background = color;
+        bar.style.boxShadow = `0 0 6px ${color}`;
+      });
+    }, 130);
+
+    // === 5. SETTINGS & SEPARATE API SECTION LOGIC ===
+    const getApiKey = () => (localStorage.getItem("jarvis_gemini_key") || "").trim();
+    const getModel = () => localStorage.getItem("jarvis_model") || "gemini-2.5-flash";
+    const getLang = () => localStorage.getItem("jarvis_lang") || "en-IN";
+
+    function syncApiUI() {
+      const hasKey = Boolean(getApiKey());
+      apiKeyInput.value = getApiKey();
+      modelSelect.value = getModel();
+      langSelect.value = getLang();
+      modelTag.textContent = getModel().toUpperCase();
+
+      if (hasKey) {
+        keyBadge.textContent = "LINKED";
+        keyBadge.className = "key-badge ok";
+        linkStatusVal.textContent = "ONLINE";
+      } else {
+        keyBadge.textContent = "NO KEY";
+        keyBadge.className = "key-badge missing";
+        linkStatusVal.textContent = "NO KEY";
+      }
+    }
+
+    function switchTab(target) {
+      playClickSound();
+      if (target === "api") {
+        tabApiBtn.classList.add("active");
+        tabHudBtn.classList.remove("active");
+        apiView.classList.add("active");
+        hudView.classList.remove("active");
+        syncApiUI();
+      } else {
+        tabHudBtn.classList.add("active");
+        tabApiBtn.classList.remove("active");
+        hudView.classList.add("active");
+        apiView.classList.remove("active");
+      }
+    }
+
+    tabHudBtn.addEventListener("click", () => switchTab("hud"));
+    tabApiBtn.addEventListener("click", () => switchTab("api"));
+    backToHudBtn.addEventListener("click", () => switchTab("hud"));
+
+    toggleKeyBtn.addEventListener("click", () => {
+      playClickSound();
+      const hidden = apiKeyInput.type === "password";
+      apiKeyInput.type = hidden ? "text" : "password";
+      toggleKeyBtn.textContent = hidden ? "HIDE" : "SHOW";
+    });
+
+    pasteKeyBtn.addEventListener("click", async () => {
+      playClickSound();
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (clip && clip.trim()) {
+          apiKeyInput.value = clip.trim();
+          setTestStatus("KEY PASTED FROM CLIPBOARD", "ok");
+        } else {
+          setTestStatus("CLIPBOARD IS EMPTY", "fail");
+        }
+      } catch (e) {
+        setTestStatus("LONG-PRESS INPUT BOX TO PASTE MANUALLY", "fail");
+      }
+    });
+
+    removeKeyBtn.addEventListener("click", () => {
+      playClickSound();
+      apiKeyInput.value = "";
+      localStorage.removeItem("jarvis_gemini_key");
+      syncApiUI();
+      setTestStatus("API KEY REMOVED FROM DEVICE", "fail");
+    });
+
+    function setTestStatus(msg, statusClass = "") {
+      testOutput.textContent = msg;
+      testOutput.className = "test-output " + statusClass;
+    }
+
+    testKeyBtn.addEventListener("click", async () => {
+      playClickSound();
+      const key = apiKeyInput.value.trim();
+      const model = modelSelect.value;
+      if (!key) {
+        setTestStatus("ERROR: PASTE AN API KEY FIRST", "fail");
+        return;
+      }
+      setTestStatus("PINGING GEMINI NEURAL CORE...");
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: "Reply with one word: Online" }] }],
+            generationConfig: { maxOutputTokens: 10 }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        playEngageSound();
+        setTestStatus("VERIFIED // NEURAL CORE ONLINE", "ok");
+      } catch (err) {
+        setTestStatus("FAILED: " + err.message, "fail");
+      }
+    });
+
+    saveSettingsBtn.addEventListener("click", () => {
+      const key = apiKeyInput.value.trim();
+      if (!key) {
+        setTestStatus("ERROR: API KEY CANNOT BE EMPTY", "fail");
+        return;
+      }
+      localStorage.setItem("jarvis_gemini_key", key);
+      localStorage.setItem("jarvis_model", modelSelect.value);
+      localStorage.setItem("jarvis_lang", langSelect.value);
+      playEngageSound();
+      syncApiUI();
+      setTestStatus("SAVED // ENGAGING HUD...", "ok");
+      switchTab("hud");
+      addMessage("API core synchronized. All Stark HUD protocols active, sir.", "jarvis");
+    });
+
+    sfxBtn.addEventListener("click", () => {
+      sfxEnabled = !sfxEnabled;
+      sfxBtn.textContent = sfxEnabled ? "SFX: ON" : "SFX: OFF";
+      sfxBtn.classList.toggle("active-btn", sfxEnabled);
+      if (sfxEnabled) playClickSound();
+    });
+
+    clearBtn.addEventListener("click", () => {
+      playClickSound();
+      stopSpeaking();
+      conversationHistory = [];
+      chatBox.innerHTML = "";
+      addMessage("Memory buffers cleared. Ready for new orders, sir.", "jarvis");
+    });
+
+    // === 6. STATE & UI HELPERS ===
+    function setState(state, bannerText) {
+      currentState = state;
+      reactorWrap.className = "reactor-wrap " + state;
+      statusText.textContent = bannerText;
+
+      if (state === "listening") {
+        coreModeLabel.textContent = "MODE: LISTENING";
+        powerVal.textContent = "6.8 GJ/S";
+        sliderTrack.classList.add("active-state");
+        sliderLabel.textContent = "SLIDE TO STOP LISTENING >>";
+      } else if (state === "thinking") {
+        coreModeLabel.textContent = "MODE: COMPUTING";
+        powerVal.textContent = "8.4 GJ/S";
+        sliderTrack.classList.remove("active-state");
+        sliderLabel.textContent = "PROCESSING NEURAL RESPONSE...";
+      } else if (state === "speaking") {
+        coreModeLabel.textContent = "MODE: SPEAKING";
+        powerVal.textContent = "5.5 GJ/S";
+        sliderTrack.classList.add("active-state");
+        sliderLabel.textContent = "SLIDE TO INTERRUPT JARVIS >>";
+      } else {
+        coreModeLabel.textContent = "MODE: STANDBY";
+        powerVal.textContent = "3.2 GJ/S";
+        sliderTrack.classList.remove("active-state");
+        sliderLabel.textContent = "SLIDE TO ACTIVATE JARVIS >>";
+      }
+    }
+
+    function addMessage(text, type) {
+      const div = document.createElement("div");
+      div.className = "msg " + type;
+      div.textContent = text;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // === 7. SPEECH SYNTHESIS (TTS) ===
+    function loadVoices() {
+      availableVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    }
+    if ("speechSynthesis" in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+
+    function unlockAudio() {
+      if ("speechSynthesis" in window) {
+        const u = new SpeechSynthesisUtterance("");
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) {
+        setState("idle", "SLIDE LEFT TO RIGHT TO ENGAGE");
+        return;
+      }
+      stopSpeaking();
+      const clean = text.replace(/[*#_`~]/g, "").trim();
+      const utterance = new SpeechSynthesisUtterance(clean);
+
+      const preferred =
+        availableVoices.find(v => /en-GB/i.test(v.lang) && /male|daniel|george|google/i.test(v.name)) ||
+        availableVoices.find(v => /en-GB/i.test(v.lang)) ||
+        availableVoices.find(v => /en-IN/i.test(v.lang)) ||
+        availableVoices.find(v => /en/i.test(v.lang));
+
+      if (preferred) utterance.voice = preferred;
+      utterance.rate = 1.04;
+      utterance.pitch = 0.92;
+
+      utterance.onstart = () => setState("speaking", "VOICE OUTPUT ACTIVE");
+      utterance.onend = () => setState("idle", "SLIDE LEFT TO RIGHT TO ENGAGE");
+      utterance.onerror = () => setState("idle", "SLIDE LEFT TO RIGHT TO ENGAGE");
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // === 8. SPEECH RECOGNITION (STT) ===
+    function startListening() {
+      if (!getApiKey()) {
+        addMessage("API key missing. Opening API KEY vault...", "error");
+        switchTab("api");
+        return;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        addMessage("Voice recognition not supported here. Open this page in Google Chrome.", "error");
+        return;
+      }
+
+      stopSpeaking();
+      unlockAudio();
+      playEngageSound();
+
+      recognition = new SpeechRecognition();
+      recognition.lang = getLang();
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      let finalTranscript = "";
+
+      recognition.onstart = () => setState("listening", "LISTENING // SPEAK NOW");
+
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const t = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalTranscript += t;
+          else interim += t;
+        }
+        statusText.textContent = (finalTranscript || interim || "LISTENING...").slice(0, 48).toUpperCase();
+      };
+
+      recognition.onerror = (event) => {
+        setState("idle", "SLIDE LEFT TO RIGHT TO ENGAGE");
+        if (event.error === "not-allowed") {
+          addMessage("Mic permission blocked. Allow Microphone in Chrome site settings.", "error");
+        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+          addMessage("Mic error: " + event.error, "error");
+        }
+      };
+
+      recognition.onend = () => {
+        if (finalTranscript.trim()) {
+          askJarvis(finalTranscript.trim());
+        } else if (currentState === "listening") {
+          setState("idle", "SLIDE LEFT TO RIGHT TO ENGAGE");
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (err) {
+        setState("idle", "SLIDE LEFT TO RIGHT TO ENGAGE");
+      }
+    }
+
+    function stopListening() {
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+      playClickSound();
+      setState("idle", "SLIDE LEFT TO RIGHT TO ENGAGE");
+    }
+
+    function triggerJarvisToggle() {
+      if (currentState === "thinking") return;
+      if (currentState === "speaking") {
+        stopSpeaking();
+        startListening();
+        return;
+      }
+      if (currentState === "listening") {
+        stopListening();
+      } else {
+        startListening();
+      }
+    }
+
+    // === 9. GEMINI API CALL ===
+    async function askJarvis(userText) {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        switchTab("api");
+        return;
+      }
+
+      addMessage(userText, "user");
+      setState("thinking", "ANALYZING COMMAND...");
+
+      conversationHistory.push({ role: "user", parts: [{ text: userText }] });
+      if (conversationHistory.length > 14) {
+        conversationHistory = conversationHistory.slice(-14);
+        if (conversationHistory[0].role !== "user") conversationHistory.shift();
+      }
+
+      const model = getModel();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: conversationHistory,
+            generationConfig: { temperature: 0.7, maxOutputTokens: 250 }
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          conversationHistory.pop();
+          throw new Error(data?.error?.message || `HTTP Error ${res.status}`);
+        }
+
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!reply) {
+          conversationHistory.pop();
+          throw new Error("Empty response from Gemini API.");
+        }
+
+        conversationHistory.push({ role: "model", parts: [{ text: reply }] });
+        addMessage(reply, "jarvis");
+        speakText(reply);
+      } catch (err) {
+        setState("idle", "CORE ERROR // CHECK API KEY");
+        addMessage("API Error: " + err.message, "error");
+      }
+    }
+
+    // === 10. INTERACTIVE SLIDE-FROM-LEFT ACTIVATION BAR ===
+    let isDragging = false;
+    let startX = 0;
+    let maxDrag = 0;
+    let currentDrag = 0;
+
+    function resetSlider() {
+      sliderTrack.classList.remove("dragging");
+      sliderThumb.style.transform = "translateX(0px)";
+      sliderFill.style.width = "0%";
+      currentDrag = 0;
+    }
+
+    sliderTrack.addEventListener("pointerdown", (e) => {
+      if (currentState === "thinking") return;
+      isDragging = true;
+      sliderTrack.classList.add("dragging");
+      sliderTrack.setPointerCapture(e.pointerId);
+      const rect = sliderTrack.getBoundingClientRect();
+      maxDrag = rect.width - sliderThumb.offsetWidth - 10;
+      startX = e.clientX - currentDrag;
+      playHudTone(500, 0.04, "sine");
+    });
+
+    sliderTrack.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = Math.max(0, Math.min(maxDrag, e.clientX - startX));
+      currentDrag = dx;
+      sliderThumb.style.transform = `translateX(${dx}px)`;
+      const pct = maxDrag > 0 ? Math.round((dx / maxDrag) * 100) : 0;
+      sliderFill.style.width = Math.min(100, pct + 14) + "%";
+    });
+
+    function finishSlide() {
+      if (!isDragging) return;
+      isDragging = false;
+      const progress = maxDrag > 0 ? currentDrag / maxDrag : 0;
+      if (progress >= 0.72) {
+        sliderThumb.style.transform = `translateX(${maxDrag}px)`;
+        sliderFill.style.width = "100%";
+        triggerJarvisToggle();
+        setTimeout(resetSlider, 260);
+      } else {
+        resetSlider();
+      }
+    }
+
+    sliderTrack.addEventListener("pointerup", finishSlide);
+    sliderTrack.addEventListener("pointercancel", finishSlide);
+
+    // Swipe Left-to-Right directly on the Arc Reactor HUD panel also activates JARVIS
+    let touchStartX = 0;
+    let touchStartY = 0;
+    reactorStage.addEventListener("touchstart", (e) => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    reactorStage.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+      if (dx > 75 && dy < 60) {
+        triggerJarvisToggle();
+      }
+    }, { passive: true });
+
+    // Tap directly on Arc Reactor also toggles
+    reactorWrap.addEventListener("click", triggerJarvisToggle);
+
+    // Text Command Input
+    function handleTextSend() {
+      const text = textInput.value.trim();
+      if (!text || currentState === "thinking") return;
+      playClickSound();
+      unlockAudio();
+      textInput.value = "";
+      askJarvis(text);
+    }
+
+    sendBtn.addEventListener("click", handleTextSend);
+    textInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleTextSend();
+    });
+
+    // Init
+    syncApiUI();
+    if (!getApiKey()) {
+      switchTab("api");
+    }
+  </script>
+</body>
+</html>
