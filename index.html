@@ -885,7 +885,15 @@
       0%, 100% { opacity: 0.95; }
       50% { opacity: 0.55; }
     }
-  </style>
+  </style> <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="icon-512.png">
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+</script>
+
 </head>
 <body>
 
